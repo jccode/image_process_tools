@@ -1,0 +1,119 @@
+import os
+from PIL import Image, ImageDraw
+
+def process_image_to_3x4(input_folder, output_folder, background_color='white', border_color='yellow',
+                         border_percentage=0.05):
+    """
+    批量处理图片：
+    - 如果原始比例小于 3:4 (图片较宽)，则保持宽度不变，通过填充上下背景达到 3:4。
+    - 如果原始比例大于或等于 3:4 (图片较窄或相同)，则保持宽度不变，通过裁剪上下部分达到 3:4。
+    - 最终为图片增加一个黄色边框。
+
+    :param input_folder: 输入图片文件夹路径
+    :param output_folder: 输出图片文件夹路径
+    :param background_color: 填充时的背景色
+    :param border_color: 边框颜色
+    :param border_percentage: 边框粗细占图片宽度的百分比 (例如 0.05 代表 5%)
+    """
+    if not os.path.exists(output_folder):
+        os.makedirs(output_folder)
+
+    for filename in os.listdir(input_folder):
+        input_path = os.path.join(input_folder, filename)
+        if not os.path.isfile(input_path):
+            continue
+
+        try:
+            with Image.open(input_path) as img:
+                original_width, original_height = img.size
+                target_ratio = 3 / 4  # 宽:高
+
+                # 1. 计算目标高度，以原始宽度为基准
+                #    目标高度 = 原始宽度 / 目标宽高比 = 原始宽度 * (1 / 目标宽高比) = 原始宽度 * (高/宽)
+                #    所以，目标高度 = original_width * (4 / 3)
+                target_height = int(round(original_width * 4 / 3))
+
+                processed_img = None  # 用于存储裁剪或填充后的图片
+
+                # --- 裁剪或填充逻辑 ---
+                if original_height < target_height:
+                    # 图片比较“宽”，需要填充上下
+                    print(f"处理 '{filename}': 原始比例 {original_width}:{original_height} (比3:4宽)，进行填充...")
+
+                    # 创建新的背景画布
+                    if img.mode == 'RGBA':
+                        processed_img = Image.new('RGBA', (original_width, target_height), background_color)
+                        img_to_paste = img
+                    else:
+                        img_to_paste = img.convert('RGB')
+                        processed_img = Image.new('RGB', (original_width, target_height), background_color)
+
+                    # 计算粘贴位置（水平居中，垂直居中）
+                    paste_x = 0
+                    paste_y = (target_height - original_height) // 2
+                    processed_img.paste(img_to_paste, (paste_x, paste_y))
+
+                else:
+                    # 图片比较“高”或正好是 3:4，需要裁剪上下
+                    print(f"处理 '{filename}': 原始比例 {original_width}:{original_height} (比3:4高或相等)，进行裁剪...")
+
+                    # 计算裁剪区域
+                    crop_left = 0
+                    crop_right = original_width
+
+                    # 裁剪高度为 target_height
+                    crop_top = (original_height - target_height) // 2
+                    crop_bottom = crop_top + target_height
+
+                    processed_img = img.crop((crop_left, crop_top, crop_right, crop_bottom))
+
+                # --- 添加黄色边框 ---
+                if processed_img:
+                    # 将处理后的图片转换为 RGB 模式，以便添加边框（RGBA模式的边框绘制可能不一致）
+                    if processed_img.mode != 'RGB':
+                        processed_img = processed_img.convert('RGB')
+
+                    border_size = int(round(original_width * border_percentage))
+                    if border_size < 1:  # 确保边框至少有1像素
+                        border_size = 1
+
+                    # 创建一个更大的画布来放置带边框的图片
+                    final_width = processed_img.width + 2 * border_size
+                    final_height = processed_img.height + 2 * border_size
+
+                    final_img = Image.new('RGB', (final_width, final_height), border_color)
+
+                    # 将处理后的图片粘贴到新画布的中央
+                    final_img.paste(processed_img, (border_size, border_size))
+
+                    # 保存最终图片
+                    output_path = os.path.join(output_folder, filename)
+                    # 根据原文件类型保存，或者统一保存为JPEG
+                    if filename.lower().endswith('.png'):
+                        final_img.save(output_path, 'PNG')
+                    else:
+                        final_img.save(output_path, 'JPEG', quality=90)  # 适当降低质量以控制文件大小
+
+                    print(f"完成 '{filename}' -> 最终尺寸 ({final_width}x{final_height})，含 {border_size}px 边框。")
+                else:
+                    print(f"警告: '{filename}' 未能生成处理后的图片。")
+
+        except Exception as e:
+            print(f"处理失败 '{filename}': {e}")
+
+
+# --- 如何使用 ---
+if __name__ == "__main__":
+    input_dir = "input_images"  # 存放原始图片的文件夹
+    output_dir = "output_images_3x4_framed"  # 存放结果的文件夹
+
+    # 自定义参数
+    bg_color = 'white'  # 填充时的背景色
+    frame_color = 'yellow'  # 边框颜色
+    frame_percentage = 0.02  # 边框大小占图片宽度的百分比 (这里是2%)
+
+    process_image_to_3x4(input_dir, output_dir,
+                         background_color=bg_color,
+                         border_color=frame_color,
+                         border_percentage=frame_percentage)
+    print("\n所有图片处理完成！")
