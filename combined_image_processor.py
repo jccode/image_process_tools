@@ -173,6 +173,7 @@ def inpaint_and_translate(image_path, reader, translator):
 
             try:
                 translated_text = translator.translate(text)
+                print(f"  - 翻译: 原文本: {text} 翻译为: {translated_text}")
                 if not translated_text: translated_text = text
             except Exception:
                 translated_text = text
