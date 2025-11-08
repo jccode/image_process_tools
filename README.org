@@ -1,0 +1,12 @@
+
+* 其他
+
+** MacOS Intel
+
+由于pytorch在intel芯片最高只支持到 =torch==2.2.2= .
+torch 2.2.2 要求用python3.9，不要使用太高的python版本，同时numpy也使用 <2 的版本。
+
+** MacOS M4
+
+torch版本可以支持比较新"2.8.0"，python版本也可以比较新，比如3.13都行。
+
