@@ -5,6 +5,7 @@ from deep_translator import GoogleTranslator
 from PIL import Image, ImageDraw, ImageFont, ImageEnhance
 import textwrap
 import os
+import argparse
 from tqdm import tqdm
 
 # --- 全局配置 ---#
@@ -332,12 +333,19 @@ def add_watermark(image):
 
 # --- 主函数：整合所有功能 ---#
 
-def process_image_complete(image_path, output_path, reader, translator):
+def process_image_complete(image_path, output_path, reader, translator, enable_resize_border=True):
     """
     完整处理单张图片的流程：
     1. 图片修复+自动翻译
-    2. 图片自动补全比例+边框
+    2. 图片自动补全比例+边框 (可选)
     3. 添加水印
+    
+    Args:
+        image_path: 输入图片路径
+        output_path: 输出图片路径
+        reader: EasyOCR reader对象
+        translator: 翻译器对象
+        enable_resize_border: 是否启用调整比例和添加边框功能
     """
     try:
         print(f"处理图片: {os.path.basename(image_path)}")
@@ -350,9 +358,13 @@ def process_image_complete(image_path, output_path, reader, translator):
             inpainted_img = Image.open(image_path).convert('RGB')
             print("  - 已使用原图进行后续处理")
 
-        # 第二步：调整图片比例并添加边框
-        print("  - 调整图片比例并添加边框...")
-        resize_img = resize_and_add_border(inpainted_img)
+        # 第二步：调整图片比例并添加边框 (可选)
+        if enable_resize_border:
+            print("  - 调整图片比例并添加边框...")
+            resize_img = resize_and_add_border(inpainted_img)
+        else:
+            print("  - 跳过调整图片比例和添加边框步骤")
+            resize_img = inpainted_img
 
         # 第三步：添加水印
         print("  - 添加水印...")
@@ -368,38 +380,170 @@ def process_image_complete(image_path, output_path, reader, translator):
 
 # --- 批量处理入口 ---#
 
+def parse_arguments():
+    """解析命令行参数"""
+    parser = argparse.ArgumentParser(
+        description='图片处理工具：OCR识别、翻译、调整比例、添加边框和水印',
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+示例用法:
+  # 使用默认配置
+  python combined_image_processor.py
+  
+  # 指定输入输出目录
+  python combined_image_processor.py --input-dir ./my_images --output-dir ./processed
+  
+  # 指定目标语言和水印文字
+  python combined_image_processor.py --target-lang en --text-watermark "© MyBrand"
+  
+  # 禁用调整比例和边框功能
+  python combined_image_processor.py --no-resize-border
+  
+  # 组合使用多个参数
+  python combined_image_processor.py --input-dir ./input --output-dir ./output --target-lang ja --text-watermark "© 2024" --no-resize-border
+        """
+    )
+    
+    parser.add_argument(
+        '--input-dir',
+        type=str,
+        default=INPUT_DIR,
+        help=f'输入图片目录 (默认: {INPUT_DIR})'
+    )
+    
+    parser.add_argument(
+        '--output-dir',
+        type=str,
+        default=OUTPUT_DIR,
+        help=f'输出图片目录 (默认: {OUTPUT_DIR})'
+    )
+    
+    parser.add_argument(
+        '--target-lang',
+        type=str,
+        default=TARGET_LANG,
+        help=f'目标翻译语言代码，如: en, ru, ja, ko 等 (默认: {TARGET_LANG})'
+    )
+    
+    parser.add_argument(
+        '--source-lang',
+        type=str,
+        default=SOURCE_LANG,
+        help=f'源语言代码 (默认: {SOURCE_LANG})'
+    )
+    
+    parser.add_argument(
+        '--text-watermark',
+        type=str,
+        default=TEXT_WATERMARK,
+        help=f'水印文字内容 (默认: {TEXT_WATERMARK})'
+    )
+    
+    parser.add_argument(
+        '--watermark-type',
+        type=str,
+        choices=['text', 'image'],
+        default=WATERMARK_TYPE,
+        help=f'水印类型: text 或 image (默认: {WATERMARK_TYPE})'
+    )
+    
+    parser.add_argument(
+        '--watermark-opacity',
+        type=float,
+        default=OPACITY,
+        help=f'水印不透明度 (0.0-1.0) (默认: {OPACITY})'
+    )
+    
+    parser.add_argument(
+        '--no-resize-border',
+        action='store_true',
+        help='禁用调整图片比例(3:4)和添加边框功能'
+    )
+    
+    parser.add_argument(
+        '--border-color',
+        type=str,
+        default=BORDER_COLOR,
+        help=f'边框颜色 (默认: {BORDER_COLOR})'
+    )
+    
+    parser.add_argument(
+        '--border-percentage',
+        type=float,
+        default=BORDER_PERCENTAGE,
+        help=f'边框粗细占图片宽度的百分比 (默认: {BORDER_PERCENTAGE})'
+    )
+    
+    return parser.parse_args()
+
+
 if __name__ == "__main__":
+    # 解析命令行参数
+    args = parse_arguments()
+    
+    # 使用命令行参数覆盖全局配置
+    input_dir = args.input_dir
+    output_dir = args.output_dir
+    target_lang = args.target_lang
+    source_lang = args.source_lang
+    text_watermark = args.text_watermark
+    watermark_type = args.watermark_type
+    opacity = args.watermark_opacity
+    enable_resize_border = not args.no_resize_border
+    border_color = args.border_color
+    border_percentage = args.border_percentage
+    
+    # 更新全局变量以供其他函数使用
+    TEXT_WATERMARK = text_watermark
+    WATERMARK_TYPE = watermark_type
+    OPACITY = opacity
+    BORDER_COLOR = border_color
+    BORDER_PERCENTAGE = border_percentage
+    
     # 检查并创建目录
-    if not os.path.isdir(INPUT_DIR):
-        print(f"错误: 输入目录 '{INPUT_DIR}' 不存在。请创建并放入图片。")
+    if not os.path.isdir(input_dir):
+        print(f"错误: 输入目录 '{input_dir}' 不存在。请创建并放入图片。")
         exit()
-    os.makedirs(OUTPUT_DIR, exist_ok=True)
-    print(f"输入目录: '{INPUT_DIR}'")
-    print(f"输出目录: '{OUTPUT_DIR}'")
+    os.makedirs(output_dir, exist_ok=True)
+    
+    print("=" * 60)
+    print("图片处理配置:")
+    print(f"  输入目录: '{input_dir}'")
+    print(f"  输出目录: '{output_dir}'")
+    print(f"  源语言: {source_lang}")
+    print(f"  目标语言: {target_lang}")
+    print(f"  水印类型: {watermark_type}")
+    print(f"  水印文字: {text_watermark}")
+    print(f"  水印不透明度: {opacity}")
+    print(f"  启用调整比例和边框: {'是' if enable_resize_border else '否'}")
+    if enable_resize_border:
+        print(f"  边框颜色: {border_color}")
+        print(f"  边框百分比: {border_percentage}")
+    print("=" * 60)
 
     # 初始化模型 (一次性加载，避免在循环中重复加载)
-    print("正在初始化模型 (EasyOCR, Translator)，首次运行可能需要下载模型...")
+    print("\n正在初始化模型 (EasyOCR, Translator)，首次运行可能需要下载模型...")
     try:
         reader = easyocr.Reader(['ch_sim', 'en'])
-        translator = GoogleTranslator(source=SOURCE_LANG, target=TARGET_LANG)
+        translator = GoogleTranslator(source=source_lang, target=target_lang)
     except Exception as e:
         print(f"模型初始化失败: {e}")
         exit()
-    print("模型初始化完成，开始批量处理...")
+    print("模型初始化完成，开始批量处理...\n")
 
     # 获取所有待处理的图片文件
-    image_files = [f for f in os.listdir(INPUT_DIR) if f.lower().endswith(VALID_EXTENSIONS)]
+    image_files = [f for f in os.listdir(input_dir) if f.lower().endswith(VALID_EXTENSIONS)]
 
     if not image_files:
-        print(f"在 '{INPUT_DIR}' 目录中未找到任何支持的图片文件。")
+        print(f"在 '{input_dir}' 目录中未找到任何支持的图片文件。")
         exit()
 
     # 遍历文件并处理 (使用tqdm显示进度条)
     for filename in tqdm(image_files, desc="批量处理进度"):
-        input_path = os.path.join(INPUT_DIR, filename)
-        output_path = os.path.join(OUTPUT_DIR, filename)
+        input_path = os.path.join(input_dir, filename)
+        output_path = os.path.join(output_dir, filename)
 
         # 调用核心函数处理单张图片
-        process_image_complete(input_path, output_path, reader, translator)
+        process_image_complete(input_path, output_path, reader, translator, enable_resize_border)
 
     print(f"\n批量处理完成！共处理 {len(image_files)} 张图片。")

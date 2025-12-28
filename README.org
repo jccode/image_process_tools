@@ -1,4 +1,24 @@
 
+* Usage
+
+#+begin_src bash
+  # 使用默认配置
+  python combined_image_processor.py
+
+  # 指定输入输出目录
+  python combined_image_processor.py --input-dir ./my_images --output-dir ./processed
+
+  # 指定目标语言和水印文字
+  python combined_image_processor.py --target-lang en --text-watermark "© MyBrand"
+
+  # 禁用调整比例和边框功能
+  python combined_image_processor.py --no-resize-border
+
+  # 组合使用多个参数
+  python combined_image_processor.py --input-dir ./input --output-dir ./output --target-lang ja --text-watermark "© 2024" --no-resize-border
+  
+#+end_src
+
 * 其他
 
 ** MacOS Intel
